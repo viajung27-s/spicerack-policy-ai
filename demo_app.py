@@ -1,0 +1,200 @@
+import copy
+import json
+from datetime import datetime, date
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+from monitor import fetch_federal_register_updates
+
+st.set_page_config(page_title="RD Telehealth Policy Monitoring AI (Public Demo)", layout="wide")
+
+@st.cache_data
+def load_sanitized_data():
+    with open("seed_data.json", "r") as f:
+        raw_data = json.load(f)
+    
+    demo = copy.deepcopy(raw_data)
+
+    # 1. Redact proprietary strategic recommendations and internal routing
+    for pol in demo["policies"]:
+        pol["route_to"] = "Compliance / RevCycle / BD (Role-Based Routing)"
+        pol["spicerack_recommendations"] = [
+            "[Redacted for Public Demo] Proprietary operational playbook & entity structuring steps.",
+            "[Redacted for Public Demo] Custom payer-mix & state expansion prioritization logic."
+        ]
+
+    # 2. Generalize state notes (remove home-state / PLLC specifics)
+    for state_row in demo["states"]:
+        if state_row["state"] == "IL":
+            state_row["compact_status"] = "Non-Compact (No Bill Yet)"
+            state_row["telehealth_notes"] = "Requires full state license; foreign entity & practice-act rules apply."
+
+    # 3. Redact internal margin verdicts from ACCESS codes
+    for code_row in demo["billing_codes_access"]:
+        code_row["margin_verdict"] = "[Redacted] Proprietary unit-economics & AI-to-RD staffing ratio model."
+
+    # 4. Generalize payer strategies
+    for payer_row in demo["payers"]:
+        payer_row["spicerack_strategy"] = "[Redacted] Internal revenue-cycle & contracting playbook."
+
+    # 5. Redact specific B2B partnership targets and next steps
+    for part_row in demo["partnerships"]:
+        part_row["next_step"] = "[Redacted] Proprietary B2B outreach & contracting pipeline."
+        part_row["portal_url"] = "https://www.cms.gov/priorities/innovation/models"
+
+    return demo
+
+data = load_sanitized_data()
+
+# --- HEADER & DAILY UPDATE BANNER ---
+meta = data.get("system_metadata", {})
+last_update = meta.get("last_automated_update", datetime.utcnow().strftime("%A, %B %d, %Y"))
+
+st.title("RD Telehealth Policy Monitoring AI (Public Portfolio Demo)")
+st.caption("Automated federal & state telehealth regulatory tracker, licensure map, and reimbursement intelligence engine.")
+
+st.info(
+    f"**Public Portfolio Edition:** Startup-specific strategic playbooks, internal unit-economics models, and B2B partner pipelines are redacted. "
+    f"**Automated Daily Monitor Status:** Last verified on **{last_update}**."
+)
+
+tabs = st.tabs([
+    "1. Policy Dashboard & Regulatory Summary",
+    "2. 19-State Licensure Compact Map",
+    "3. Billing & Reimbursement Reference",
+    "4. CMMI Value-Based Models Overview",
+    "5. Live Federal Register API Monitor",
+    "6. Role-Based Alerting & Workflow (Preview)"
+])
+
+# --- TAB 1: POLICY TRACKER ---
+with tabs[0]:
+    st.subheader("Key Regulatory Deadlines & Sunsets")
+    deadlines_df = pd.DataFrame(data["deadlines"])
+    deadlines_df["days_remaining"] = deadlines_df["date"].apply(
+        lambda d: (datetime.strptime(d, "%Y-%m-%d").date() - date.today()).days
+    )
+    st.dataframe(deadlines_df, use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.subheader("Policy Tracker & Direct Primary Sources")
+    col_filter1, col_filter2 = st.columns(2)
+    with col_filter1:
+        score_filter = st.multiselect("Filter by Impact Score", ["High", "Medium", "Low"], default=["High", "Medium", "Low"])
+    with col_filter2:
+        search_filter = st.text_input("Search by tag or keyword (e.g., Obesity, Telehealth, G0669, CKM)")
+
+    for pol in data["policies"]:
+        if pol["impact_score"] not in score_filter:
+            continue
+        searchable_blob = (pol["impact_area"] + pol["name"] + pol["summary"]).lower()
+        if search_filter and search_filter.lower() not in searchable_blob:
+            continue
+
+        with st.container(border=True):
+            c1, c2, c3 = st.columns([3, 1.5, 1])
+            c1.markdown(f"### {pol['name']}")
+            c2.markdown(f"**Status:** `{pol['status']}`")
+            c3.markdown(f"**Impact:** `{pol['impact_score']}`")
+
+            st.markdown(f"**Tagged Areas:** `{pol['impact_area']}` | **Routed To:** `{pol['route_to']}`")
+            st.markdown(f"**Policy Summary:** {pol['summary']}")
+            st.warning(f"**Operational 'So What':** {pol['so_what']}")
+
+            with st.expander("Strategic Playbook (Redacted in Public Demo)"):
+                for rec in pol["spicerack_recommendations"]:
+                    st.markdown(f"- {rec}")
+
+            col_p, col_s = st.columns(2)
+            with col_p:
+                st.markdown("**Direct Primary Sources:**")
+                for link in pol["primary_links"]:
+                    st.markdown(f"- [{link['label']}]({link['url']})")
+            with col_s:
+                st.markdown("**Direct Secondary & Reference Sources:**")
+                for link in pol["secondary_links"]:
+                    st.markdown(f"- [{link['label']}]({link['url']})")
+
+# --- TAB 2: STATE LICENSURE MAP ---
+with tabs[1]:
+    st.subheader("Dietitian Licensure Compact (19 Member States) Map")
+    st.markdown(
+        "Tracks enacted Dietitian Licensure Compact states (2024–2026) ahead of expected 2027 privilege issuance, "
+        "alongside non-compact state licensure postures."
+    )
+    states_df = pd.DataFrame(data["states"])
+
+    fig = px.choropleth(
+        states_df,
+        locations="state",
+        locationmode="USA-states",
+        color="compact_status",
+        hover_name="state",
+        hover_data=["reg_type", "privilege_active", "telehealth_notes"],
+        scope="usa",
+        color_discrete_map={
+            "Non-Compact (No Bill Yet)": "#d62728",
+            "Compact Enacted (2024)": "#1b7837",
+            "Compact Enacted (2025)": "#5aae61",
+            "Compact Enacted (2026)": "#a6dba0",
+            "Low-Barrier Non-Compact": "#1f77b4"
+        },
+        title="Dietitian Licensure Compact Status & State Regulatory Posture"
+    )
+    st.plotly_chart(fig, use_container_width=True)
+    st.dataframe(states_df, use_container_width=True, hide_index=True)
+
+# --- TAB 3: BILLING & CODING ---
+with tabs[2]:
+    st.subheader("Medicare Part B MNT Reimbursement Reference")
+    st.markdown("Dietitians receive **85% of the Physician Fee Schedule** (42 C.F.R. § 414.64). Qualified beneficiaries have **$0 cost sharing**.")
+    st.dataframe(pd.DataFrame(data["billing_codes_mnt"]), use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.subheader("CMS ACCESS Outcome-Aligned Payment (OAP) Codes")
+    st.dataframe(pd.DataFrame(data["billing_codes_access"]), use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.subheader("Payer Coverage Architecture Comparison")
+    st.dataframe(pd.DataFrame(data["payers"]), use_container_width=True, hide_index=True)
+
+# --- TAB 4: CMMI MODELS ---
+with tabs[3]:
+    st.subheader("CMMI Value-Based Models (ACCESS, LEAD, BALANCE)")
+    part_df = pd.DataFrame(data["partnerships"])
+    st.dataframe(
+        part_df,
+        column_config={
+            "portal_url": st.column_config.LinkColumn("CMS Innovation Model Reference")
+        },
+        use_container_width=True,
+        hide_index=True
+    )
+
+# --- TAB 5: LIVE FEDERAL REGISTER MONITOR ---
+with tabs[4]:
+    st.subheader("Live Federal Register API Query")
+    st.caption("Queries the live public Federal Register API in real time for CMS rules and notices.")
+    query_term = st.selectbox(
+        "Select Policy Query",
+        ["Medical Nutrition Therapy", "Physician Fee Schedule Telehealth", "Accountable Care"]
+    )
+    if st.button("Query Federal Register API Now"):
+        results = fetch_federal_register_updates(query_term)
+        for r in results:
+            if "error" in r:
+                st.error(r["error"])
+            else:
+                st.markdown(f"**[{r['title']}]({r['html_url']})** ({r['publication_date']} - *{r['type']}*)")
+                st.caption(r["abstract"])
+
+# --- TAB 6: READ-ONLY WORKFLOW PREVIEW ---
+with tabs[5]:
+    st.subheader("Role-Based Alert Routing & Audit Workflow (Read-Only Demo Preview)")
+    st.markdown("In production, policy changes automatically trigger role-specific Slack webhooks and log compliance audit tasks:")
+    sample_tasks = pd.DataFrame([
+        {"Policy": "Medicare Telehealth Policy (CAA 2026)", "Impact Area": "Origination Site Compliance", "Routed Role": "Compliance", "Sample Action": "Verify patient physical location capture in telehealth intake forms."},
+        {"Policy": "CMS ACCESS Model", "Impact Area": "Reimbursement & Coding", "Routed Role": "Revenue Cycle", "Sample Action": "Configure G0669 & G0671 billing rules and 20% coinsurance tracking."},
+        {"Policy": "CMS LEAD Model", "Impact Area": "Value-Based Contracting", "Routed Role": "Business Development", "Sample Action": "Monitor CMMI ACO participant list releases for preventive nutrition partnerships."}
+    ])
+    st.dataframe(sample_tasks, use_container_width=True, hide_index=True)
