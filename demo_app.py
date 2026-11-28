@@ -15,12 +15,13 @@ def load_sanitized_data():
     
     demo = copy.deepcopy(raw_data)
 
-    # 1. Redact proprietary strategic recommendations and internal routing
+    # 1. Redact proprietary operational 'so what', strategic recommendations, and internal routing
     for pol in demo["policies"]:
         pol["route_to"] = "Compliance / RevCycle / BD (Role-Based Routing)"
+        pol["so_what"] = "[Removed for confidentiality — proprietary operational impact analysis redacted in public portfolio demo.]"
         pol["spicerack_recommendations"] = [
-            "[Redacted for Public Demo] Proprietary operational playbook & entity structuring steps.",
-            "[Redacted for Public Demo] Custom payer-mix & state expansion prioritization logic."
+            "[Removed for confidentiality] Proprietary operational playbook & entity structuring steps.",
+            "[Removed for confidentiality] Custom payer-mix & state expansion prioritization logic."
         ]
 
     # 2. Generalize state notes (remove home-state / PLLC specifics)
