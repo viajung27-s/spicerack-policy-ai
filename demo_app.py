@@ -15,7 +15,7 @@ def load_sanitized_data():
     
     demo = copy.deepcopy(raw_data)
 
-    # 1. Redact proprietary operational 'so what', strategic recommendations, and internal routing
+    # 1. Redact proprietary operational 'so what', strategic recommendations, and pharma links
     for pol in demo["policies"]:
         pol["route_to"] = "Compliance / RevCycle / BD (Role-Based Routing)"
         pol["so_what"] = "[Removed for confidentiality — proprietary operational impact analysis redacted in public portfolio demo.]"
@@ -23,6 +23,11 @@ def load_sanitized_data():
             "[Removed for confidentiality] Proprietary operational playbook & entity structuring steps.",
             "[Removed for confidentiality] Custom payer-mix & state expansion prioritization logic."
         ]
+        # Remove specific pharma partner portal URLs from BALANCE primary links
+        for link in pol.get("primary_links", []):
+            if "novonordisk" in link["url"] or "lilly.com" in link["url"]:
+                link["label"] = "[Removed for confidentiality — Partner Portal Link]"
+                link["url"] = "#confidential"
 
     # 2. Generalize state notes (remove home-state / PLLC specifics)
     for state_row in demo["states"]:
@@ -32,16 +37,18 @@ def load_sanitized_data():
 
     # 3. Redact internal margin verdicts from ACCESS codes
     for code_row in demo["billing_codes_access"]:
-        code_row["margin_verdict"] = "[Redacted] Proprietary unit-economics & AI-to-RD staffing ratio model."
+        code_row["margin_verdict"] = "[Removed for confidentiality] Proprietary unit-economics & AI-to-RD staffing ratio model."
 
     # 4. Generalize payer strategies
     for payer_row in demo["payers"]:
-        payer_row["spicerack_strategy"] = "[Redacted] Internal revenue-cycle & contracting playbook."
+        payer_row["spicerack_strategy"] = "[Removed for confidentiality] Internal revenue-cycle & contracting playbook."
 
-    # 5. Redact specific B2B partnership targets and next steps
+    # 5. Redact specific B2B partnership targets, next steps, and pharma portal URLs
     for part_row in demo["partnerships"]:
-        part_row["next_step"] = "[Redacted] Proprietary B2B outreach & contracting pipeline."
-        part_row["portal_url"] = "https://www.cms.gov/priorities/innovation/models"
+        if "BALANCE" in part_row["model"]:
+            part_row["target_entity_type"] = "[Removed for confidentiality — Target Partner Entities]"
+        part_row["next_step"] = "[Removed for confidentiality] Proprietary B2B outreach & contracting pipeline."
+        part_row["portal_url"] = "[Removed for confidentiality]"
 
     return demo
 
@@ -102,7 +109,7 @@ with tabs[0]:
             st.markdown(f"**Policy Summary:** {pol['summary']}")
             st.warning(f"**Operational 'So What':** {pol['so_what']}")
 
-            with st.expander("Strategic Playbook (Redacted in Public Demo)"):
+            with st.expander("Strategic Playbook (Removed for confidentiality in Public Demo)"):
                 for rec in pol["spicerack_recommendations"]:
                     st.markdown(f"- {rec}")
 
@@ -110,7 +117,10 @@ with tabs[0]:
             with col_p:
                 st.markdown("**Direct Primary Sources:**")
                 for link in pol["primary_links"]:
-                    st.markdown(f"- [{link['label']}]({link['url']})")
+                    if link["url"] == "#confidential":
+                        st.markdown(f"- {link['label']}")
+                    else:
+                        st.markdown(f"- [{link['label']}]({link['url']})")
             with col_s:
                 st.markdown("**Direct Secondary & Reference Sources:**")
                 for link in pol["secondary_links"]:
@@ -163,14 +173,7 @@ with tabs[2]:
 with tabs[3]:
     st.subheader("CMMI Value-Based Models (ACCESS, LEAD, BALANCE)")
     part_df = pd.DataFrame(data["partnerships"])
-    st.dataframe(
-        part_df,
-        column_config={
-            "portal_url": st.column_config.LinkColumn("CMS Innovation Model Reference")
-        },
-        use_container_width=True,
-        hide_index=True
-    )
+    st.dataframe(part_df, use_container_width=True, hide_index=True)
 
 # --- TAB 5: LIVE FEDERAL REGISTER MONITOR ---
 with tabs[4]:
