@@ -32,8 +32,9 @@ def load_sanitized_data():
     for dl in demo["deadlines"]:
         dl["action_required"] = "[Removed for confidentiality — Internal operational action steps & compliance deadlines triggered by regulatory milestones.]"
 
-    # 3. Redact compact_status (and IL home-base notes) in Page 2 while preserving the column & map
+    # 3. Preserve original color grouping key for the map while redacting compact_status text
     for state_row in demo["states"]:
+        state_row["_map_color_key"] = state_row["compact_status"]
         state_row["compact_status"] = "[Removed for confidentiality — Tracks state-by-state Dietitian Licensure Compact enactment status, privilege launch timelines, and expansion posture.]"
         if state_row["state"] == "IL":
             state_row["telehealth_notes"] = "Requires full state license; foreign entity & practice-act rules apply."
@@ -135,7 +136,7 @@ with tabs[1]:
     st.subheader("Dietitian Licensure Compact (19 Member States) Map")
     st.markdown(
         "Tracks enacted Dietitian Licensure Compact states (2024–2026) ahead of expected 2027 privilege issuance, "
-        "alongside non-compact state licensure postures. *(State compact status values redacted for public demo.)*"
+        "alongside non-compact state licensure postures. *(State compact status labels redacted for public demo.)*"
     )
     states_df = pd.DataFrame(data["states"])
 
@@ -143,15 +144,31 @@ with tabs[1]:
         states_df,
         locations="state",
         locationmode="USA-states",
-        color="compact_status",
+        color="_map_color_key",
         hover_name="state",
-        hover_data=["reg_type", "privilege_active", "telehealth_notes"],
+        hover_data={
+            "_map_color_key": False,
+            "reg_type": True,
+            "privilege_active": True,
+            "telehealth_notes": True
+        },
         scope="usa",
-        color_discrete_sequence=["#6c757d"],
-        title="Dietitian Licensure Compact Monitored Jurisdiction Footprint (Status Redacted)"
+        color_discrete_map={
+            "Non-Compact (Home Base - No Bill Yet)": "#d62728",
+            "Compact Enacted (2024)": "#1b7837",
+            "Compact Enacted (2025)": "#5aae61",
+            "Compact Enacted (2026)": "#a6dba0",
+            "Low-Barrier Non-Compact": "#1f77b4"
+        },
+        title="Dietitian Licensure Compact Monitored Jurisdiction Footprint (Status Labels Redacted)"
     )
+    # Hide legend so status labels are not revealed on the map
+    fig.update_layout(showlegend=False)
     st.plotly_chart(fig, use_container_width=True)
-    st.dataframe(states_df, use_container_width=True, hide_index=True)
+
+    # Drop the internal color key column before rendering the public table
+    display_states_df = states_df.drop(columns=["_map_color_key"])
+    st.dataframe(display_states_df, use_container_width=True, hide_index=True)
 
 # --- TAB 3: BILLING & CODING ---
 with tabs[2]:
