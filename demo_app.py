@@ -32,12 +32,11 @@ def load_sanitized_data():
     for dl in demo["deadlines"]:
         dl["action_required"] = "[Removed for confidentiality — Internal operational action steps & compliance deadlines triggered by regulatory milestones.]"
 
-    # 3. Preserve original color grouping key for the map while redacting compact_status text
+    # 3. Preserve original color grouping key for the map while redacting compact_status and telehealth_notes
     for state_row in demo["states"]:
         state_row["_map_color_key"] = state_row["compact_status"]
         state_row["compact_status"] = "[Removed for confidentiality — Tracks state-by-state Dietitian Licensure Compact enactment status, privilege launch timelines, and expansion posture.]"
-        if state_row["state"] == "IL":
-            state_row["telehealth_notes"] = "Requires full state license; foreign entity & practice-act rules apply."
+        state_row["telehealth_notes"] = "[Removed for confidentiality — State-specific telehealth practice-act rules, foreign PLLC entity requirements, and clinical expansion notes.]"
 
     # 4. Redact internal margin verdicts from ACCESS codes
     for code_row in demo["billing_codes_access"]:
@@ -136,7 +135,7 @@ with tabs[1]:
     st.subheader("Dietitian Licensure Compact (19 Member States) Map")
     st.markdown(
         "Tracks enacted Dietitian Licensure Compact states (2024–2026) ahead of expected 2027 privilege issuance, "
-        "alongside non-compact state licensure postures. *(State compact status labels redacted for public demo.)*"
+        "alongside non-compact state licensure postures. *(State compact status labels and expansion notes redacted for public demo.)*"
     )
     states_df = pd.DataFrame(data["states"])
 
@@ -160,13 +159,11 @@ with tabs[1]:
             "Compact Enacted (2026)": "#a6dba0",
             "Low-Barrier Non-Compact": "#1f77b4"
         },
-        title="Dietitian Licensure Compact Monitored Jurisdiction Footprint (Status Labels Redacted)"
+        title="Dietitian Licensure Compact Monitored Jurisdiction Footprint (Status Labels & Notes Redacted)"
     )
-    # Hide legend so status labels are not revealed on the map
     fig.update_layout(showlegend=False)
     st.plotly_chart(fig, use_container_width=True)
 
-    # Drop the internal color key column before rendering the public table
     display_states_df = states_df.drop(columns=["_map_color_key"])
     st.dataframe(display_states_df, use_container_width=True, hide_index=True)
 
