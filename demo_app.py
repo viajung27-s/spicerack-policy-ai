@@ -18,37 +18,41 @@ def load_sanitized_data():
     # 1. Redact proprietary operational 'so what', strategic recommendations, and pharma links
     for pol in demo["policies"]:
         pol["route_to"] = "Compliance / RevCycle / BD (Role-Based Routing)"
-        pol["so_what"] = "[Removed for confidentiality — proprietary operational impact analysis redacted in public portfolio demo.]"
+        pol["so_what"] = "[Removed for confidentiality — Proprietary operational impact analysis translating policy shifts into business actions.]"
         pol["spicerack_recommendations"] = [
             "[Removed for confidentiality] Proprietary operational playbook & entity structuring steps.",
             "[Removed for confidentiality] Custom payer-mix & state expansion prioritization logic."
         ]
-        # Remove specific pharma partner portal URLs from BALANCE primary links
         for link in pol.get("primary_links", []):
             if "novonordisk" in link["url"] or "lilly.com" in link["url"]:
                 link["label"] = "[Removed for confidentiality — Partner Portal Link]"
                 link["url"] = "#confidential"
 
-    # 2. Generalize state notes (remove home-state / PLLC specifics)
+    # 2. Redact action_required in Page 1 deadlines table while preserving the column
+    for dl in demo["deadlines"]:
+        dl["action_required"] = "[Removed for confidentiality — Internal operational action steps & compliance deadlines triggered by regulatory milestones.]"
+
+    # 3. Redact compact_status (and IL home-base notes) in Page 2 while preserving the column & map
     for state_row in demo["states"]:
+        state_row["compact_status"] = "[Removed for confidentiality — Tracks state-by-state Dietitian Licensure Compact enactment status, privilege launch timelines, and expansion posture.]"
         if state_row["state"] == "IL":
-            state_row["compact_status"] = "Non-Compact (No Bill Yet)"
             state_row["telehealth_notes"] = "Requires full state license; foreign entity & practice-act rules apply."
 
-    # 3. Redact internal margin verdicts from ACCESS codes
+    # 4. Redact internal margin verdicts from ACCESS codes
     for code_row in demo["billing_codes_access"]:
-        code_row["margin_verdict"] = "[Removed for confidentiality] Proprietary unit-economics & AI-to-RD staffing ratio model."
+        code_row["margin_verdict"] = "[Removed for confidentiality — Proprietary unit-economics & AI-to-RD staffing ratio model.]"
 
-    # 4. Generalize payer strategies
+    # 5. Generalize payer strategies
     for payer_row in demo["payers"]:
-        payer_row["spicerack_strategy"] = "[Removed for confidentiality] Internal revenue-cycle & contracting playbook."
+        payer_row["spicerack_strategy"] = "[Removed for confidentiality — Internal revenue-cycle & contracting playbook.]"
 
-    # 5. Redact specific B2B partnership targets, next steps, and pharma portal URLs
+    # 6. Redact rd_value_prop, target entities, next steps, and pharma portal URLs in Page 4 while preserving columns
     for part_row in demo["partnerships"]:
         if "BALANCE" in part_row["model"]:
             part_row["target_entity_type"] = "[Removed for confidentiality — Target Partner Entities]"
-        part_row["next_step"] = "[Removed for confidentiality] Proprietary B2B outreach & contracting pipeline."
-        part_row["portal_url"] = "[Removed for confidentiality]"
+        part_row["rd_value_prop"] = "[Removed for confidentiality — Tailored clinical nutrition value proposition, reimbursement mechanics, and B2B partnership positioning for each model.]"
+        part_row["next_step"] = "[Removed for confidentiality — Proprietary B2B outreach & contracting pipeline.]"
+        part_row["portal_url"] = "[Removed for confidentiality — Direct Application / Partner Portal URL]"
 
     return demo
 
@@ -131,7 +135,7 @@ with tabs[1]:
     st.subheader("Dietitian Licensure Compact (19 Member States) Map")
     st.markdown(
         "Tracks enacted Dietitian Licensure Compact states (2024–2026) ahead of expected 2027 privilege issuance, "
-        "alongside non-compact state licensure postures."
+        "alongside non-compact state licensure postures. *(State compact status values redacted for public demo.)*"
     )
     states_df = pd.DataFrame(data["states"])
 
@@ -143,14 +147,8 @@ with tabs[1]:
         hover_name="state",
         hover_data=["reg_type", "privilege_active", "telehealth_notes"],
         scope="usa",
-        color_discrete_map={
-            "Non-Compact (No Bill Yet)": "#d62728",
-            "Compact Enacted (2024)": "#1b7837",
-            "Compact Enacted (2025)": "#5aae61",
-            "Compact Enacted (2026)": "#a6dba0",
-            "Low-Barrier Non-Compact": "#1f77b4"
-        },
-        title="Dietitian Licensure Compact Status & State Regulatory Posture"
+        color_discrete_sequence=["#6c757d"],
+        title="Dietitian Licensure Compact Monitored Jurisdiction Footprint (Status Redacted)"
     )
     st.plotly_chart(fig, use_container_width=True)
     st.dataframe(states_df, use_container_width=True, hide_index=True)
